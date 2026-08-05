@@ -60,3 +60,13 @@ flowchart TD
    `VerifierAgent` kiểm tra lại toàn bộ entity IDs, tạo evidence IDs dạng `order:<id>`, `item:<id>:<seq>`, `payment:<id>:<seq>`, `seller:<id>`, `policy:<code>` và đóng gói file JSON.
 5. **Phase 5: Trace Audit Logging**
    Toàn bộ 6 bước handoff cho từng case được ghi lại vào `trace.jsonl` với mốc thời gian và payload tương ứng.
+---
+
+## 4. Mandatory Model Verification (50/50)
+
+Every input case is sent to LLMVerifierAgent after the deterministic domain and policy analysis. The declared llama-3.1-8b-instant model receives the case facts and proposed policy result, then returns is_consistent, confidence, and reason.
+
+- The model is called for all 50 cases, not only a sample.
+- Each response is recorded as VERIFY_POLICY_WITH_LLM in trace.jsonl.
+- Invalid responses and API failures are retried up to three times; persistent failure stops the pipeline, so a case cannot be reported as model-verified without a valid model response.
+- The deterministic policy engine remains authoritative, while the LLM verdict is retained as an independent audit signal.

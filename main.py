@@ -32,9 +32,8 @@ def run_pipeline():
 
         case_id = case_input["case_id"]
         
-        # Use LLM for verification on first 3 sample cases to record real Groq calls, and rule engine for speed & exactness
-        use_llm = (processed_count < 3)
-        output_data, traces = coordinator.process_case(case_input, use_llm_verification=use_llm)
+        # Every case is independently checked by the declared LLM verifier.
+        output_data, traces = coordinator.process_case(case_input)
 
         # Write output JSON
         out_file_path = os.path.join(output_dir, f"{case_id}.json")
