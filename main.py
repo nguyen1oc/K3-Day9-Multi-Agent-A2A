@@ -58,7 +58,7 @@ def run_batch_pipeline():
 def create_submission_zip(zip_path: Path, files):
     with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
         for f in files:
-            zipf.write(f, arcname=f"output/{f.name}")
+            zipf.write(f, arcname=f.name)
 
 
 if __name__ == "__main__":
