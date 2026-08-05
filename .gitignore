@@ -1,0 +1,27 @@
+# Environments
+.env
+.venv/
+venv/
+ENV/
+env/
+
+# Python cache and temporary files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.ipynb_checkpoints/
+
+# System / IDE files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Dispute outputs (ignore all files in output/ except .gitkeep)
+output/*
+!output/.gitkeep
+
+# Submission archives
+*.zip
