@@ -1,0 +1,7 @@
+{
+  "model_name": "meta-llama/llama-3.1-8b-instant",
+  "parameter_size": "8B",
+  "provider": "Groq",
+  "framework": "Custom Python Multi-Agent Architecture (A2A)",
+  "runtime": "Python 3.11"
+}
