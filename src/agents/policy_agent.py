@@ -1,8 +1,24 @@
 from typing import Dict, Any, List
+from pydantic import BaseModel, Field
+import json
+from src.services.llm import get_llm
+
+class ResponsiblePartyOut(BaseModel):
+    party_type: str = Field(description="'seller', 'logistics_provider', or 'platform'")
+    party_id: str = Field(description="ID of the responsible party")
+
+class PolicyEvaluationOut(BaseModel):
+    primary_issue: str = Field(description="The primary issue category")
+    case_status: str = Field(description="'action_required' or 'no_action'")
+    confidence: float = Field(description="Confidence score between 0 and 1")
+    cause_code: str = Field(description="Root cause code")
+    responsible_parties: List[ResponsiblePartyOut] = Field(description="List of responsible parties")
+    recommended_refund_brl: float = Field(description="Recommended refund amount in BRL")
+    action: str = Field(description="Action to take")
 
 class PolicyAgent:
     """
-    Policy Engine enforcing EC_POLICY_V1 in strict priority order:
+    Policy Engine enforcing EC_POLICY_V1 in strict priority order via LLM:
     1. canceled_order_paid
     2. unavailable_order_paid
     3. late_delivery_seller
@@ -11,6 +27,9 @@ class PolicyAgent:
     6. unsupported_late_claim
     """
     
+    def __init__(self):
+        self.llm = get_llm().with_structured_output(PolicyEvaluationOut)
+    
     def evaluate(
         self,
         order_seller: Dict[str, Any],
@@ -18,78 +37,53 @@ class PolicyAgent:
         delivery: Dict[str, Any]
     ) -> Dict[str, Any]:
         
-        is_canceled = order_seller.get("is_canceled", False)
-        is_unavailable = order_seller.get("is_unavailable", False)
-        payment_total = payment.get("payment_total_brl", 0.0)
-        freight_total = payment.get("freight_total_brl", 0.0)
+        prompt = f"""
+You are an expert E-commerce Dispute Resolution agent enforcing EC_POLICY_V1 rules.
+Given the following context from domain agents, evaluate the case strictly according to these priorities:
+
+Priority Rule 1: canceled_order_paid
+Condition: is_canceled == true AND payment_total_brl > 0
+Result: primary_issue="canceled_order_paid", cause_code="ORDER_CANCELED_AFTER_PAYMENT", action="issue_full_refund", refund=payment_total_brl, party_type="platform", party_id="OLIST_PLATFORM", case_status="action_required"
+
+Priority Rule 2: unavailable_order_paid
+Condition: is_unavailable == true AND payment_total_brl > 0
+Result: primary_issue="unavailable_order_paid", cause_code="ORDER_UNAVAILABLE_AFTER_PAYMENT", action="issue_full_refund", refund=payment_total_brl, party_type="platform", party_id="OLIST_PLATFORM", case_status="action_required"
+
+Priority Rule 3: late_delivery_seller
+Condition: late_due_to_seller == true
+Result: primary_issue="late_delivery_seller", cause_code="SELLER_HANDOFF_AFTER_LIMIT", action="refund_freight", refund=freight_total_brl, party_type="seller", party_id=late_sellers[0] (or seller_ids[0] if empty, or "UNKNOWN"), case_status="action_required"
+
+Priority Rule 4: late_delivery_logistics
+Condition: late_due_to_logistics == true
+Result: primary_issue="late_delivery_logistics", cause_code="CARRIER_DELIVERED_AFTER_ESTIMATE", action="refund_freight", refund=freight_total_brl, party_type="logistics_provider", party_id="LOGISTICS_PROVIDER", case_status="action_required"
+
+Priority Rule 5: valid_split_payment
+Condition: is_valid_split_payment == true
+Result: primary_issue="valid_split_payment", cause_code="MULTIPLE_PAYMENTS_RECONCILED", action="explain_valid_split_payment", refund=0.0, party_type=none, case_status="no_action"
+
+Priority Rule 6: unsupported_late_claim (Default fallback)
+Condition: Any other case
+Result: primary_issue="unsupported_late_claim", cause_code="DELIVERY_WITHIN_ESTIMATE", action="reject_late_refund", refund=0.0, party_type=none, case_status="no_action"
+
+---
+Context from Domain Agents:
+Order Seller Res: {json.dumps(order_seller)}
+Payment Res: {json.dumps(payment)}
+Delivery Res: {json.dumps(delivery)}
+
+Provide the structured evaluation output based strictly on these rules. Set confidence to 0.95.
+"""
+        result: PolicyEvaluationOut = self.llm.invoke(prompt)
         
-        late_due_to_seller = delivery.get("late_due_to_seller", False)
-        late_due_to_logistics = delivery.get("late_due_to_logistics", False)
-        
-        is_valid_split_payment = payment.get("is_valid_split_payment", False)
-        
-        # Priority Rule 1: canceled_order_paid
-        if is_canceled and payment_total > 0:
-            primary_issue = "canceled_order_paid"
-            cause_code = "ORDER_CANCELED_AFTER_PAYMENT"
-            refund_amount = payment_total
-            responsible_parties = [{"party_type": "platform", "party_id": "OLIST_PLATFORM"}]
-            action = "issue_full_refund"
-            case_status = "action_required"
-
-        # Priority Rule 2: unavailable_order_paid
-        elif is_unavailable and payment_total > 0:
-            primary_issue = "unavailable_order_paid"
-            cause_code = "ORDER_UNAVAILABLE_AFTER_PAYMENT"
-            refund_amount = payment_total
-            responsible_parties = [{"party_type": "platform", "party_id": "OLIST_PLATFORM"}]
-            action = "issue_full_refund"
-            case_status = "action_required"
-
-        # Priority Rule 3: late_delivery_seller
-        elif late_due_to_seller:
-            primary_issue = "late_delivery_seller"
-            cause_code = "SELLER_HANDOFF_AFTER_LIMIT"
-            refund_amount = freight_total
-            late_sellers = order_seller.get("late_sellers", [])
-            seller_id = late_sellers[0] if late_sellers else (order_seller.get("seller_ids", ["UNKNOWN"])[0] if order_seller.get("seller_ids") else "UNKNOWN")
-            responsible_parties = [{"party_type": "seller", "party_id": seller_id}]
-            action = "refund_freight"
-            case_status = "action_required"
-
-        # Priority Rule 4: late_delivery_logistics
-        elif late_due_to_logistics:
-            primary_issue = "late_delivery_logistics"
-            cause_code = "CARRIER_DELIVERED_AFTER_ESTIMATE"
-            refund_amount = freight_total
-            responsible_parties = [{"party_type": "logistics_provider", "party_id": "LOGISTICS_PROVIDER"}]
-            action = "refund_freight"
-            case_status = "action_required"
-
-        # Priority Rule 5: valid_split_payment
-        elif is_valid_split_payment:
-            primary_issue = "valid_split_payment"
-            cause_code = "MULTIPLE_PAYMENTS_RECONCILED"
-            refund_amount = 0.0
-            responsible_parties = []
-            action = "explain_valid_split_payment"
-            case_status = "no_action"
-
-        # Priority Rule 6: unsupported_late_claim (Default fallback)
-        else:
-            primary_issue = "unsupported_late_claim"
-            cause_code = "DELIVERY_WITHIN_ESTIMATE"
-            refund_amount = 0.0
-            responsible_parties = []
-            action = "reject_late_refund"
-            case_status = "no_action"
-
         return {
-            "primary_issue": primary_issue,
-            "case_status": case_status,
-            "confidence": 0.95,
-            "cause_code": cause_code,
-            "responsible_parties": responsible_parties,
-            "recommended_refund_brl": round(refund_amount, 2),
-            "action": action
+            "primary_issue": result.primary_issue,
+            "case_status": result.case_status,
+            "confidence": result.confidence,
+            "cause_code": result.cause_code,
+            "responsible_parties": [
+                {"party_type": p.party_type, "party_id": p.party_id}
+                for p in result.responsible_parties
+            ],
+            "recommended_refund_brl": result.recommended_refund_brl,
+            "action": result.action
         }

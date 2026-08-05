@@ -38,25 +38,27 @@ class VerifierAgent:
             recommended_refund_brl=round(rec_refund, 2)
         )
 
-        # Build Evidence IDs
+        # Build Evidence IDs prioritizing order and policy
         evidence_ids: List[str] = []
         evidence_ids.append(f"order:{order_id}")
-
-        for i_id in item_ids:
-            evidence_ids.append(f"item:{i_id}")
-
-        for p_id in payment_ids:
-            evidence_ids.append(f"payment:{p_id}")
-
-        for s_id in seller_ids:
-            evidence_ids.append(f"seller:{s_id}")
-
+        
         cause_code = policy_res.get("cause_code", "")
         if cause_code:
             evidence_ids.append(f"policy:{cause_code}")
 
-        # Limit to max 10 evidence IDs
-        evidence_ids = evidence_ids[:10]
+        # Collect secondary evidences
+        secondary = []
+        for i_id in item_ids:
+            secondary.append(f"item:{i_id}")
+        for p_id in payment_ids:
+            secondary.append(f"payment:{p_id}")
+        for s_id in seller_ids:
+            secondary.append(f"seller:{s_id}")
+
+        # Limit total to max 10 evidence IDs
+        remaining_slots = 10 - len(evidence_ids)
+        if remaining_slots > 0:
+            evidence_ids.extend(secondary[:remaining_slots])
 
         # Assessment
         assessment = Assessment(
