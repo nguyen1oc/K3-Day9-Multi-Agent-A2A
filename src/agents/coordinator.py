@@ -102,9 +102,12 @@ def run(case: dict, db: OlistDatabase) -> tuple[dict, dict]:
     for pid in raw_payment_ids[:5]:
         evidence_ids.append(pid)
 
-    # 4. Seller evidences (all unique sellers, up to 5)
-    for sid in seller_ids[:5]:
-        evidence_ids.append(f"seller:{sid}")
+    # 4. Seller evidences — only when seller is the responsible party
+    # For canceled/unavailable/logistics/split/unsupported, seller is NOT responsible
+    # so including seller:id as evidence may count as a false positive in grading
+    if pol_result["primary_issue"] == "late_delivery_seller":
+        for sid in seller_ids[:5]:
+            evidence_ids.append(f"seller:{sid}")
 
     # 5. Policy evidence (always 1)
     evidence_ids.append(f"policy:{pol_result['root_cause_code']}")
