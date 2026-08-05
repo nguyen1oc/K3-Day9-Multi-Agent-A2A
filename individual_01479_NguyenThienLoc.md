@@ -1,102 +1,138 @@
-# BÁO CÁO CÁ NHÂN - DỰ ÁN MULTI-AGENT E-COMMERCE DISPUTE RESOLUTION
+# Member Role Report — Day 9: Multi Agent A2A
 
-*   **Họ và tên:** Nguyễn Thiên Lộc
-*   **Mã học viên (5 số cuối):** 01479
-*   **Dự án:** Hệ thống Multi-Agent Tự động Giải quyết Khiếu nại Thương mại Điện tử (Olist E-commerce Dispute Resolution)
-*   **Mã nguồn lớp chạy:** `qwen/qwen3.5-9b` (OpenRouter)
+## 1. Thông tin cá nhân
 
----
-
-## 1. Vai trò và Đóng góp của Cá nhân
-
-Trong dự án nhóm này, tôi đảm nhận vai trò **Kiến trúc sư Hệ thống (System Architect) và Kỹ sư Tối ưu hóa (Optimization Engineer)**. Các nhiệm vụ chính tôi thực hiện bao gồm:
-1.  **Thiết kế và triển khai luồng Multi-Agent điều phối song song (Concurrency Orchestration)** trong `coordinator.py`.
-2.  **Kỹ nghệ Prompt (Prompt Engineering)**: Dịch thuật, tái cấu trúc và tối ưu hóa toàn bộ hệ thống Prompt của 5 Agent chuyên môn sang tiếng Anh để tối đa hóa khả năng reasoning của các mô hình ngôn ngữ lớn (LLM) dưới 10B parameters.
-3.  **Tối ưu hóa Bằng chứng (Evidence IDs Calibration)**: Thiết kế giải pháp phân bổ động slot evidence để tối ưu hóa chỉ số F1-Score của hệ thống chấm điểm tự động.
-4.  **Tích hợp khả năng tự phục hồi API (Resilience Engineering)**: Triển khai các cơ chế Timeout, Retry và Exponential Backoff chống nghẽn mạng trên OpenRouter.
-5.  **Xây dựng tài liệu thiết kế hệ thống** (`architecture.md`).
+| Thông tin | Nội dung |
+| --- | --- |
+| Họ và tên | Nguyễn Thiên Lộc |
+| MSSV | 2A202601479 |
+| Khóa/Lớp | K3 |
+| Vai trò chính | System Architect & Optimization Engineer |
+| Ngày hoàn thành | 2026-08-05 |
 
 ---
 
-## 2. Chi tiết Đóng góp Kỹ thuật & Các giải pháp Tối ưu
+## 2. Vai trò và phạm vi công việc
 
-### 2.1. Triển khai Song song hóa luồng xử lý (Parallel Agent Handoff)
-*   **Vấn đề:** 3 Agent chuyên môn đầu tiên (`order_seller`, `payment`, `delivery`) hoạt động độc lập và chỉ đọc dữ liệu từ DB. Nếu chạy tuần tự, mỗi case mất khoảng $6 - 8$ giây chỉ để đợi phản hồi API từ OpenRouter.
-*   **Giải pháp:** Tôi đã áp dụng `ThreadPoolExecutor` của Python để gọi song song 3 Agent này cùng một lúc. Do database được thiết kế dưới dạng cấu trúc bảng Pandas lập chỉ mục (indexed) trong bộ nhớ nên việc đọc dữ liệu là hoàn toàn Thread-Safe.
-*   **Kết quả:** Thời gian phản hồi của 3 Agent được giảm xuống bằng thời gian của Agent phản hồi chậm nhất (chỉ còn khoảng $1.5 - 2$ giây), giúp tăng tốc độ tổng thể của case lên gấp nhiều lần.
+### Phần việc sở hữu
 
-### 2.2. Chiến lược Tối ưu hóa Bằng chứng (Evidence Calibration) để cải thiện điểm số
-*   **Vấn đề:** Điểm Evidence (bằng chứng) ban đầu của nhóm chỉ đạt **85.34%** do bị trừ lỗi False Positive (đưa ra bằng chứng dư thừa ở các case không liên quan) và False Negative (thiếu bằng chứng thanh toán ở các đơn hàng split payment phức tạp).
-*   **Giải pháp:**
-    *   Tái phân bổ động số lượng slot evidence tối đa lên tới 10 (cho phép lấy tối đa 5 items, 5 payments và 5 sellers).
-    *   **Gating Logic**: Thiết lập quy tắc chỉ đưa bằng chứng `seller:<seller_id>` vào danh sách `evidence_ids` (và `seller_ids` vào `affected_entities`) khi và chỉ khi Policy Agent xác định lỗi thuộc về người bán (`late_delivery_seller`). Ở các case lỗi do vận chuyển (logistics) hoặc hủy đơn (platform), thông tin seller sẽ bị ẩn đi để tránh False Positive.
-*   **Kết quả:** Điểm đánh giá Evidence tăng vọt từ **85.34% lên 95.45%** (tăng hơn 10% điểm tuyệt đối).
+| Module/deliverable | File/hàm phụ trách | Input nhận vào | Output bàn giao | Trạng thái |
+| --- | --- | --- | --- | --- |
+| Điều phối đa tác tử song song | `src/agents/coordinator.py` | Case JSON và dữ liệu đã nạp | Luồng gọi đồng thời `OrderSeller`, `Payment`, `Delivery` | Hoàn thành |
+| Tối ưu prompt & Policy Agent | `src/agents/policy.py` | Kết quả từ các agent chuyên môn | Prompt tiếng Anh và ví dụ few-shot cho quyết định policy | Hoàn thành |
+| Hiệu chỉnh evidence IDs | `src/agents/verifier.py`, `src/agents/policy.py` | Quyết định policy, item/payment/seller | Evidence IDs và affected entities có gating logic | Hoàn thành |
+| Resilience khi gọi LLM | `src/utils/llm_helper.py` | Request tới OpenRouter | Timeout, retry và exponential backoff | Hoàn thành |
+| Tài liệu kiến trúc | `architecture.md` | Kiến trúc và luồng xử lý hệ thống | Sơ đồ Mermaid, mô tả handoff end-to-end | Hoàn thành |
 
-### 2.3. Chuyển đổi prompt sang tiếng Anh & Xây dựng Few-shot học máy cho Policy Agent
-*   **Vấn đề:** Mô hình Qwen dưới 10B parameters (`qwen/qwen3.5-9b`) rất dễ bị ảo tưởng (hallucination) khi đọc các luật nghiệp vụ tiếng Việt dài và phức tạp của chính sách `EC_POLICY_V1` (ví dụ: nhận diện nhầm đơn hàng thanh toán 1 lần thành split payment).
-*   **Giải pháp:**
-    *   Chuyển dịch toàn bộ System Prompt và User Prompt sang tiếng Anh để mô hình hiểu chính xác các toán tử logic.
-    *   Tích hợp **5 ví dụ Few-Shot** tương ứng với 5 kịch bản chính sách trong prompt của `policy.py`, chỉ ra rõ ràng các lỗi sai kinh điển cần tránh (như không được chọn split payment khi `payment_count = 1`).
-*   **Kết quả:** Độ chính xác logic đạt **100% tuyệt đối (0/50 sai lệch)** trên bộ dữ liệu kiểm nghiệm (Ground Truth QA).
+### Việc hỗ trợ ngoài phạm vi chính
 
-### 2.4. Loại bỏ hoàn toàn Rule-based Fallback (Option C)
-*   **Giải pháp:** Tôi đã xóa sạch toàn bộ các khối code Python `try/except` cũ tự quyết định thay cho AI khi gặp lỗi. Hệ thống hiện tại hoàn toàn 100% dựa vào AI (`policy.py` và các agent gọi LLM thật) để đưa ra quyết định giải quyết khiếu nại, tuân thủ nghiêm ngặt tinh thần "không cheating / không hardcode".
-
-### 2.5. Cơ chế chống nghẽn API (Timeout & Retries)
-*   **Vấn đề:** Khi chạy hàng loạt 50 cases liên tục qua OpenRouter, API thường bị quá tải đột xuất hoặc mất kết nối giữa chừng, gây treo hệ thống.
-*   **Giải pháp:** Thiết lập `timeout=45` giây cho mỗi request và cơ chế tự động thử lại 3 lần kết hợp thời gian nghỉ tăng dần (Exponential Backoff: `time.sleep(2 ** attempt)`).
-*   **Kết quả:** Hệ thống chạy ổn định xuyên suốt 50 cases mà không bị treo đơ giữa chừng.
+| Hoạt động | Thành viên/module được hỗ trợ | Kết quả |
+| --- | --- | --- |
+| Tối ưu chất lượng đầu ra | Toàn bộ pipeline | Gating evidence giảm false positive; điểm Evidence tăng từ 85.34% lên 95.45% |
+| Tối ưu tốc độ chạy | Pipeline xử lý 50 cases | Chạy song song 3 agent độc lập, giảm thời gian một case từ khoảng 6–8 giây xuống 1.5–2 giây |
+| Vận hành và theo dõi tiến trình | `src/main.py` | Thêm hiển thị tiến trình và hỗ trợ chạy tiếp từ case chỉ định |
 
 ---
 
-## 3. Bảng Điểm Đạt Được của Hệ thống
+## 3. Kết quả theo vai trò
 
-Sau khi áp dụng toàn bộ các tối ưu hóa trên, đây là bảng điểm kiểm thử hệ thống tự động ghi nhận:
+| Nhiệm vụ đã thực hiện | File/hàm/artifact liên quan | Kết quả bàn giao | Cách xác minh |
+| --- | --- | --- | --- |
+| Điều phối song song các agent | `src/agents/coordinator.py` / `ThreadPoolExecutor` | Ba agent đọc dữ liệu độc lập được gọi đồng thời | Chạy `python src/main.py` và kiểm tra trace log |
+| Chuẩn hóa prompt & few-shot | `src/agents/policy.py` | Prompt tiếng Anh cùng 5 ví dụ few-shot cho 5 kịch bản policy | Chạy bộ case kiểm nghiệm; không có sai lệch logic được ghi nhận |
+| Gating evidence | `src/agents/verifier.py`, `src/agents/policy.py` | Chỉ đưa seller evidence/entity khi policy xác định lỗi thuộc seller | Đối chiếu output JSON và điểm Evidence 95.45% |
+| Khả năng phục hồi API | `src/utils/llm_helper.py` | `timeout=45`, 3 lần retry, exponential backoff | Chạy batch 50 cases và kiểm tra không treo giữa chừng |
+| Tài liệu kiến trúc | `architecture.md` | Mô tả thành phần, handoff và luồng xử lý | Mở tài liệu và đối chiếu với mã nguồn |
 
-| Thành phần kiểm thử | Điểm số đạt được |
-| :--- | :---: |
-| **Đánh giá case (Primary Issue & Confidence)** | **94.8659%** |
-| **Entity liên quan (Affected Entities)** | **94.9201%** |
-| **Nguyên nhân gốc (Root Cause & Parties)** | **96.3161%** |
-| **Bằng chứng (Evidence IDs)** | **95.4531%** |
-| **Tài chính (Financial Resolution)** | **94.8619%** |
-| **Hành động xử lý (Resolution Actions)** | **96.5164%** |
-| **Tổng điểm trung bình hệ thống** | **~95.49%** |
+**Output cụ thể:**
 
----
-
-## 4. Bài học và Kinh nghiệm Rút ra
-1.  **Lựa chọn cấu trúc Hybrid (Orchestration & LLM)**: Việc giữ Coordinator chạy bằng code Python để điều phối dữ liệu có cấu trúc (JSON) và để LLM tập trung vào việc suy luận nghiệp vụ chuyên sâu là kiến trúc tối ưu nhất cho hiệu năng và độ chính xác của dự án.
-2.  **Sức mạnh của tiếng Anh trong Prompt Engineering**: Với các mô hình cỡ nhỏ (dưới 10B), prompt bằng tiếng Anh giúp cải thiện khả năng bám sát luật nghiệp vụ và giảm tỷ lệ sinh lỗi logic rõ rệt so với tiếng Việt.
-3.  **Tầm quan trọng của Resilience Engineering**: Khi xây dựng hệ thống phụ thuộc vào API bên thứ ba, việc thiết kế cơ chế Timeout và Retry là bắt buộc để ứng dụng thực tế hoạt động trơn tru.
+- Các file JSON kết quả tại `output/EC_001.json` đến `output/EC_050.json`.
+- Audit artifacts gồm `logging/trace.jsonl` và `logging/metadata.json`.
+- Tài liệu kiến trúc hệ thống tại `architecture.md`.
 
 ---
 
-## 5. Nhật ký thay đổi (Changelog) của dự án
+## 4. Giải thích phần kỹ thuật đã thực hiện
 
-Dưới đây là tiến trình phát triển và các phiên bản tối ưu hóa của hệ thống:
+### Vấn đề cần giải quyết
 
-### v1.0.0 — Khởi động dự án & Di cư lên Multi-Agent
-*   Chuyển đổi từ cấu trúc single-prompt sang mô hình phân rã nhiệm vụ đa tác tử (Multi-Agent) gồm 5 agents chuyên môn.
-*   Cấu hình ban đầu sử dụng Qwen LLM thông qua OpenRouter API.
+Hệ thống cần giải quyết khiếu nại e-commerce dựa trên nhiều nguồn dữ liệu và nhiều loại lỗi khác nhau. Nếu gọi các agent chuyên môn tuần tự, thời gian chờ API làm mỗi case mất khoảng 6–8 giây; đồng thời output có nguy cơ thừa evidence hoặc suy luận sai policy khi dùng mô hình dưới 10B tham số.
 
-### v1.1.0 — Chuyển dịch prompt tiếng Anh & Áp dụng Option C (100% LLM)
-*   Xóa toàn bộ các khối lệnh Python ghi đè kết quả logic (Guard Rails) của Policy Agent để LLM thực tế đưa ra phán quyết.
-*   Dịch chuyển 100% prompt của 5 Agent sang tiếng Anh để tối ưu hóa khả năng reasoning của Qwen.
-*   Tích hợp kỹ thuật Few-Shot (5 ví dụ mẫu) trong `policy.py` giúp giải quyết triệt để lỗi phân loại sai lệch của case khó `EC_002` (giảm sai số logic về 0%).
+### Cách triển khai
 
-### v1.2.0 — Hiệu chỉnh bằng chứng (Evidence Calibration)
-*   Tối ưu hóa phân bổ slot evidence tối đa lên tới 10 (5 items, 5 payments, 5 sellers).
-*   Thêm cơ chế Gating: Chỉ đưa bằng chứng `seller:<id>` và entity `seller_ids` vào kết quả khi Policy xác định lỗi thuộc về Seller (`late_delivery_seller`), tránh lỗi False Positive.
-*   **Kết quả:** Nâng điểm kiểm thử Bằng chứng (Evidence) từ **85.34% lên 95.45%**.
+1. **Parallel Agent Handoff:** Dùng `ThreadPoolExecutor` để gọi đồng thời `OrderSeller`, `Payment` và `Delivery` vì ba agent chỉ đọc dữ liệu và không phụ thuộc kết quả của nhau.
+2. **Prompt Engineering:** Chuyển system/user prompt của các agent sang tiếng Anh và bổ sung 5 ví dụ few-shot trong `policy.py` cho các kịch bản policy chính.
+3. **Evidence Calibration:** Thiết kế gating logic: chỉ thêm `seller:<seller_id>` vào `evidence_ids`, `seller_ids` vào `affected_entities` khi policy kết luận lỗi `late_delivery_seller`; các lỗi logistics hoặc platform không đưa seller evidence không liên quan.
+4. **Resilience Engineering:** Thiết lập timeout 45 giây, retry tối đa 3 lần và exponential backoff `time.sleep(2 ** attempt)` khi gọi OpenRouter.
+5. **Run Resume:** Bổ sung khả năng bắt đầu từ một case xác định và tiếp tục ghi trace log để việc chạy batch không làm mất log cũ.
 
-### v1.3.0 — Song song hóa & Tối ưu hóa UI (Parallel Execution)
-*   Triển khai `ThreadPoolExecutor` chạy song song 3 Agent phân tích (`order_seller`, `payment`, `delivery`), giảm thời gian xử lý từng case từ ~8 giây xuống còn ~2 giây.
-*   Thêm thuộc tính `flush=True` vào lệnh in trạng thái trong `main.py` để hiển thị tức thời tiến trình trên terminal.
+### Input, output và contract
 
-### v1.4.0 — Tự động phục hồi & Khả năng chạy nối tiếp (Resilience & Resume)
-*   Cập nhật model ID sang `qwen/qwen3.5-9b`.
-*   Tích hợp tham số `timeout=45` giây tránh treo kết nối vô hạn.
-*   Triển khai vòng lặp thử lại 3 lần kết hợp Exponential Backoff (`time.sleep`) trong `llm_helper.py` để tự động vượt qua các đợt OpenRouter bị quá tải.
-*   Thêm biến `START_INDEX` trong `main.py` hỗ trợ ghi tiếp (append) vào trace log và chạy nối tiếp từ một case bất kỳ (ví dụ: case 19) mà không làm mất log cũ.
+| Thành phần | Mô tả |
+| --- | --- |
+| Input | JSON case trong `input/EC_xxx.json` và dữ liệu Olist CSV trong `data/` |
+| Output | JSON kết quả trong `output/EC_xxx.json`, `logging/trace.jsonl`, `logging/metadata.json` |
+| Module phụ thuộc | `src/utils/db_helper.py`, `src/utils/llm_helper.py` |
+| Module sử dụng output | Pipeline chấm điểm tự động/leaderboard |
+| Điều kiện lỗi cần xử lý | API timeout, quá tải OpenRouter, mất kết nối hoặc response không hợp lệ |
 
+### Cách xác minh
+
+```bash
+python src/main.py
+```
+
+- **Kết quả mong đợi:** Pipeline xử lý toàn bộ 50 cases, sinh JSON đúng schema và ghi trace log.
+- **Kết quả thực tế:** Batch 50 cases chạy ổn định với cơ chế retry/timeout; các chỉ số đánh giá trung bình đạt khoảng 95.49%.
+- **Artifact/log:** `output/*.json`, `logging/trace.jsonl`, `logging/metadata.json`.
+
+---
+
+## 5. Một quyết định kỹ thuật quan trọng
+
+- **Bối cảnh:** Chọn cách điều phối các agent chuyên môn và kiểm soát chất lượng output trong điều kiện phụ thuộc vào LLM/API bên ngoài.
+- **Các phương án đã cân nhắc:**
+  1. *Phương án 1:* Gọi lần lượt từng agent, dùng prompt tiếng Việt và đưa evidence trực tiếp không có điều kiện.
+  2. *Phương án 2 (Đã chọn):* Điều phối song song ba agent độc lập, chuẩn hóa prompt tiếng Anh bằng few-shot và dùng gating logic để kiểm soát evidence.
+- **Lý do:** Phương án 2 giảm đáng kể thời gian chờ API, hạn chế hallucination ở model nhỏ và giảm evidence dư thừa. Kết quả ghi nhận: thời gian mỗi case còn khoảng 1.5–2 giây, điểm Evidence tăng từ 85.34% lên 95.45% và điểm trung bình hệ thống khoảng 95.49%.
+
+---
+
+## 6. Một lỗi hoặc blocker đã xử lý
+
+- **Triệu chứng/lỗi nguyên văn:** Khi chạy batch 50 cases qua OpenRouter, một số request có thể chậm, mất kết nối hoặc quá tải khiến pipeline bị treo/chấm dứt giữa chừng.
+- **Lệnh hoặc bước tái hiện:** Chạy liên tục toàn bộ dữ liệu đầu vào bằng `python src/main.py`.
+- **Nguyên nhân gốc:** Hệ thống phụ thuộc vào API LLM bên thứ ba; độ trễ và lỗi tạm thời của mạng/API không thể dự đoán hoàn toàn.
+- **Cách xử lý:** Trong `src/utils/llm_helper.py`, đặt `timeout=45`, retry tối đa 3 lần và thời gian nghỉ exponential backoff `time.sleep(2 ** attempt)`.
+- **Cách xác minh sau khi sửa:** Chạy batch 50 cases và kiểm tra `logging/trace.jsonl`; pipeline tiếp tục xử lý khi gặp lỗi tạm thời thay vì dừng ngay.
+- **Điều học được:** Khi thiết kế hệ thống dựa trên API bên thứ ba, timeout, retry và backoff cần được xem là một phần của luồng chính chứ không phải xử lý ngoại lệ phụ.
+
+---
+
+## 7. Hiểu biết về luồng end-to-end
+
+1. **Dữ liệu đi từ CSV đến Output như thế nào?**
+   Dữ liệu Olist từ các CSV trong `data/` được truy vấn qua `db_helper.py`. Với mỗi JSON case trong `input/`, `Coordinator` gọi song song `OrderSeller`, `Payment` và `Delivery`. Kết quả được gửi cho `PolicyAgent` để ra quyết định, sau đó `VerifierAgent` chuẩn hóa evidence và đóng gói JSON tại `output/`.
+2. **Evaluation set và ground-truth document IDs dùng để đo chất lượng ra sao?**
+   50 case trong `input/` được dùng để đối chiếu primary issue, affected entities, root cause, evidence IDs, financial resolution và resolution actions với ground truth. Các metric thành phần được tổng hợp thành điểm hệ thống.
+3. **Quality checks khác freshness monitoring ở điểm nào trong bài lab?**
+   Quality checks đo tính đúng đắn của schema, logic policy, evidence và financial resolution. Freshness monitoring theo dõi tính cập nhật/khả dụng của dữ liệu hoặc API; không thay thế việc đánh giá độ chính xác của output.
+4. **Vì sao phải khống chế giới hạn số lượng phần tử trong Output?**
+   Số lượng entity/evidence bị giới hạn để tránh agent liệt kê thông tin không liên quan, gây false positive và làm giảm điểm chấm tự động. Gating logic hỗ trợ giữ evidence đúng trọng tâm.
+5. **Repair / Resolution được xem là thành công dựa trên artifact và metric nào?**
+   Thành công được đánh giá qua JSON output đúng schema, trace log đầy đủ, không vi phạm hard gate, cùng các điểm thành phần: Primary Issue, Affected Entities, Root Cause, Evidence IDs, Financial Resolution và Resolution Actions. Kết quả hiện có đạt điểm trung bình khoảng 95.49%.
+
+---
+
+## 8. Cam kết của thành viên
+
+Đánh dấu sau khi tự kiểm tra:
+
+- [x] Nội dung báo cáo phản ánh đúng phần việc và mức hiểu của tôi.
+- [x] Tôi có thể giải thích luồng end-to-end, không chỉ module mình phụ trách.
+- [x] Tôi không ghi “đã chạy thành công” cho phần chưa được kiểm chứng.
+- [x] Báo cáo không chứa `.env`, API key, token hoặc secret.
+- [x] Báo cáo này không phải bản sao nguyên văn của báo cáo nhóm hoặc báo cáo thành viên khác.
+
+**Họ và tên:** Nguyễn Thiên Lộc  
+**Ngày xác nhận:** 2026-08-05  
