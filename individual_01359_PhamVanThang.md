@@ -18,17 +18,17 @@
 
 | Module/deliverable | File/hàm phụ trách | Input nhận vào | Output bàn giao | Trạng thái |
 | ------------------ | ------------------ | -------------- | ----------------- | ------------------------------------- |
-| LLM Config & Model Setup | `models.py` | Environment variable `GROQ_API_KEY` | `call_llm()` function via Groq (Llama 3.1 8B) | Hoàn thành |
-| Data Access Layer | `data_loader.py` | 9 CSV files trong `data/` | Data indexing & `get_order_details()` | Hoàn thành |
-| Multi-Agent Architecture | `agents.py` | Order Data & Case Input | 6 Agents (Order, Delivery, Payment, Policy, Verifier, Coordinator) | Hoàn thành |
-| Pipeline Execution & Audit | `main.py` | 50 JSON input cases | 50 JSON outputs, `trace.jsonl`, `metadata.json` | Hoàn thành |
+| LLM Config & Model Setup | [models.py](file:///d:/VIN_AI/K3-Day9-Multi-Agent-A2A/models.py) | Environment variable `GROQ_API_KEY` | `call_llm()` function via Groq (Llama 3.1 8B) | Hoàn thành |
+| Data Access Layer | [data_loader.py](file:///d:/VIN_AI/K3-Day9-Multi-Agent-A2A/data_loader.py) | 9 CSV files trong `data/` | Data indexing & `get_order_details()` | Hoàn thành |
+| Multi-Agent Architecture | [agents/](file:///d:/VIN_AI/K3-Day9-Multi-Agent-A2A/agents) | Order Data & Case Input | 7 Agents (Order, Delivery, Payment, Policy, Verifier, LLMVerifier, Coordinator) | Hoàn thành |
+| Pipeline Execution & Audit | [main.py](file:///d:/VIN_AI/K3-Day9-Multi-Agent-A2A/main.py) | 50 JSON input cases | 50 JSON outputs, `trace.jsonl`, `metadata.json` | Hoàn thành |
 
 ### Việc hỗ trợ ngoài phạm vi chính
 
 | Hoạt động | Thành viên/module được hỗ trợ | Kết quả |
 | ------------------------- | ----------------------------- | ----------------------- |
-| Validation & Verification | Toàn bộ pipeline | Script `validate_outputs.py` xác minh 100% 50 case pass schema & rules |
-| System Documentation | `architecture.md` | Sơ đồ Mermaid & quy trình handoff chi tiết |
+| Validation & Verification | Toàn bộ pipeline | Script [validate_outputs.py](file:///d:/VIN_AI/K3-Day9-Multi-Agent-A2A/validate_outputs.py) xác minh 100% 50 case pass schema & rules |
+| System Documentation | [architecture.md](file:///d:/VIN_AI/K3-Day9-Multi-Agent-A2A/architecture.md) | Sơ đồ Mermaid & quy trình handoff chi tiết |
 
 ---
 
@@ -36,13 +36,14 @@
 
 | Nhiệm vụ đã thực hiện | File/hàm/artifact liên quan | Kết quả bàn giao | Cách xác minh |
 | --------------------- | --------------------------- | ------------------------- | --------------- |
-| Khởi tạo LLM Provider | `models.py` / `call_llm()` | Khai báo `llama-3.1-8b-instant` kết nối Groq API | `python models.py` |
-| Triển khai Multi-Agent | `agents.py` | 6 Agents trao đổi thông tin & áp dụng quy tắc `EC_POLICY_V1` | `python main.py` |
-| Kiểm định Output | `validate_outputs.py` | 50/50 case pass 100% schema và ràng buộc | `python validate_outputs.py` |
+| Khởi tạo LLM Provider | [models.py](file:///d:/VIN_AI/K3-Day9-Multi-Agent-A2A/models.py) / `call_llm()` | Khai báo `llama-3.1-8b-instant` kết nối Groq API | `python models.py` |
+| Triển khai Multi-Agent | [agents/](file:///d:/VIN_AI/K3-Day9-Multi-Agent-A2A/agents) | 7 Agents trao đổi thông tin & kiểm chứng 100% qua LLM Verifier | `python main.py` |
+| Kiểm định Output | [validate_outputs.py](file:///d:/VIN_AI/K3-Day9-Multi-Agent-A2A/validate_outputs.py) | 50/50 case pass 100% schema và ràng buộc | `python validate_outputs.py` |
 
 **Output cụ thể:**
 - 50 file JSON hợp lệ tại `output/EC_001.json` ... `EC_050.json`.
-- File audit log `trace.jsonl` ghi vết 300 sự kiện handoff thực tế giữa các agent.
+- File audit log `trace.jsonl` và metadata `metadata.json` ở root repo và folder `logging/`.
+- Archive `output.zip` chứa đúng 50 file JSON đã sẵn sàng nộp bài.
 
 ---
 
@@ -57,6 +58,7 @@ Tự động hóa quy trình điều tra khiếu nại e-commerce phức tạp b
 3. **PaymentAgent**: Kế toán đối soát các dòng thanh toán tách (`split_payment`) xem có khớp tổng tiền item + cước freight (sai số $\le 0.10$ BRL).
 4. **PolicyAgent**: Tổng hợp thông tin từ 3 agent trên và truy xuất cây quyết định `EC_POLICY_V1` để gán `primary_issue`, `root_cause`, `responsible_party` và khoản hoàn tiền.
 5. **VerifierAgent**: Định dạng Evidence ID (`order:<id>`, `seller:<id>`, `policy:<code>`), kiểm tra số lượng giới hạn và xuất JSON.
+6. **LLMVerifierAgent**: Độc lập đối soát 100% (50/50) case với model `llama-3.1-8b-instant` qua Groq API để kiểm tra tính hợp lý của kết quả policy và ghi nhận sự kiện `VERIFY_POLICY_WITH_LLM`.
 
 ### Input, output và contract
 
