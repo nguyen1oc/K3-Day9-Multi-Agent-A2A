@@ -18,9 +18,9 @@
 
 | Module/deliverable | File/hàm phụ trách | Input nhận vào | Output bàn giao | Trạng thái |
 | ------------------ | ------------------ | -------------- | ----------------- | ------------------------------------- |
-| LLM Config & Model Setup | [models.py](file:///d:/VIN_AI/K3-Day9-Multi-Agent-A2A/models.py) | Environment variable `GROQ_API_KEY` | `call_llm()` function via Groq (Llama 3.1 8B) | Hoàn thành |
+| LLM Config & Model Setup | [models.py](file:///d:/VIN_AI/K3-Day9-Multi-Agent-A2A/models.py) | Environment variable `GROQ_API_KEY` | `call_llm()` function via Groq (Llama 3.1 8B Instant) | Hoàn thành |
 | Data Access Layer | [data_loader.py](file:///d:/VIN_AI/K3-Day9-Multi-Agent-A2A/data_loader.py) | 9 CSV files trong `data/` | Data indexing & `get_order_details()` | Hoàn thành |
-| Multi-Agent Architecture | [agents/](file:///d:/VIN_AI/K3-Day9-Multi-Agent-A2A/agents) | Order Data & Case Input | 7 Agents (Order, Delivery, Payment, Policy, Verifier, LLMVerifier, Coordinator) | Hoàn thành |
+| Multi-Agent Architecture | [agents/](file:///d:/VIN_AI/K3-Day9-Multi-Agent-A2A/agents) | Order Data & Case Input | 7 Agents (`Coordinator`, `OrderSeller`, `Delivery`, `Payment`, `Policy`, `Verifier`, `LLMVerifier`) | Hoàn thành |
 | Pipeline Execution & Audit | [main.py](file:///d:/VIN_AI/K3-Day9-Multi-Agent-A2A/main.py) | 50 JSON input cases | 50 JSON outputs, `trace.jsonl`, `metadata.json` | Hoàn thành |
 
 ### Việc hỗ trợ ngoài phạm vi chính
@@ -50,7 +50,7 @@
 ## 4. Giải thích phần kỹ thuật đã thực hiện
 
 ### Vấn đề cần giải quyết
-Tự động hóa quy trình điều tra khiếu nại e-commerce phức tạp bằng cách chia nhỏ trách nhiệm cho nhiều Agent chuyên biệt (Order, Delivery, Payment, Policy, Verifier) thay vì dồn toàn bộ dữ liệu vào một prompt đơn lẻ.
+Tự động hóa quy trình điều tra khiếu nại e-commerce phức tạp bằng cách chia nhỏ trách nhiệm cho nhiều Agent chuyên biệt (`OrderSeller`, `Delivery`, `Payment`, `Policy`, `Verifier`, `LLMVerifier`) thay vì dồn toàn bộ dữ liệu vào một prompt đơn lẻ.
 
 ### Cách triển khai
 1. **OrderSellerAgent**: Đọc mốc `shipping_limit_date` của từng seller item để xác định seller bàn giao trễ hay đúng hạn.
@@ -78,7 +78,7 @@ python validate_outputs.py
 
 - **Kết quả mong đợi:** Total Cases Checked: 50 | Passed: 50 / 50 | Errors Found: 0
 - **Kết quả thực tế:** Passed 50 / 50 cases.
-- **Artifact/log:** `trace.jsonl`, `output/*.json`
+- **Artifact/log:** `trace.jsonl`, `metadata.json`, `output/*.json`
 
 ---
 
@@ -128,5 +128,5 @@ python validate_outputs.py
 - [x] Báo cáo không chứa `.env`, API key, token hoặc secret.
 - [x] Báo cáo này không phải bản sao nguyên văn của báo cáo nhóm hoặc báo cáo thành viên khác.
 
-**Họ và tên:** Phạm Văn Thắng
-**Ngày xác nhận:** 2026-08-05
+**Họ và tên:** Phạm Văn Thắng  
+**Ngày xác nhận:** 2026-08-05  
