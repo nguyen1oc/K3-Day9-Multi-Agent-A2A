@@ -31,10 +31,10 @@ class CoordinatorAgent:
             "case_id": case_id,
             "order_id": order_id,
             "agent_handoffs": [
-                "Coordinator -> LangGraph Pipeline",
-                "load_data -> analyze_order_seller -> analyze_payment -> analyze_delivery",
-                "Domain Agents -> evaluate_policy",
-                "evaluate_policy -> verify_and_build"
+                "Coordinator -> OrderSellerAgent & PaymentAgent & DeliveryAgent",
+                "Domain Agents -> PolicyAgent",
+                "PolicyAgent -> VerifierAgent",
+                "VerifierAgent -> Coordinator"
             ],
             "primary_issue": policy_res.get("primary_issue"),
             "action": policy_res.get("action")
