@@ -1,11 +1,12 @@
 from langgraph.graph import END, StateGraph
-from src.agents.state import AgentState
-from src.data_loader import DataLoader
+
+from src.agents.delivery_agent import DeliveryAgent
 from src.agents.order_seller_agent import OrderSellerAgent
 from src.agents.payment_agent import PaymentAgent
-from src.agents.delivery_agent import DeliveryAgent
 from src.agents.policy_agent import PolicyAgent
+from src.agents.state import AgentState
 from src.agents.verifier_agent import VerifierAgent
+from src.data_loader import DataLoader
 
 # Initialize agents and singletons
 data_loader = DataLoader()
@@ -15,21 +16,25 @@ delivery_agent = DeliveryAgent()
 policy_agent = PolicyAgent()
 verifier_agent = VerifierAgent()
 
+
 def load_data_node(state: AgentState) -> dict:
     case_input = state["case_input"]
     order_id = case_input.customer_request.claimed_order_id
     order_context = data_loader.get_order_context(order_id)
     return {"order_context": order_context}
 
+
 def analyze_order_seller_node(state: AgentState) -> dict:
     order_context = state["order_context"]
     order_seller_res = order_seller_agent.analyze(order_context)
     return {"order_seller_res": order_seller_res}
 
+
 def analyze_payment_node(state: AgentState) -> dict:
     order_context = state["order_context"]
     payment_res = payment_agent.analyze(order_context)
     return {"payment_res": payment_res}
+
 
 def analyze_delivery_node(state: AgentState) -> dict:
     order_context = state["order_context"]
@@ -37,12 +42,14 @@ def analyze_delivery_node(state: AgentState) -> dict:
     delivery_res = delivery_agent.analyze(order_context, order_seller_res)
     return {"delivery_res": delivery_res}
 
+
 def evaluate_policy_node(state: AgentState) -> dict:
     order_seller_res = state["order_seller_res"]
     payment_res = state["payment_res"]
     delivery_res = state["delivery_res"]
     policy_res = policy_agent.evaluate(order_seller_res, payment_res, delivery_res)
     return {"policy_res": policy_res}
+
 
 def verify_and_build_node(state: AgentState) -> dict:
     case_input = state["case_input"]
@@ -56,9 +63,10 @@ def verify_and_build_node(state: AgentState) -> dict:
         order_id=order_id,
         order_seller=order_seller_res,
         payment=payment_res,
-        policy_res=policy_res
+        policy_res=policy_res,
     )
     return {"case_output": case_output}
+
 
 def build_graph() -> StateGraph:
     """Build LangGraph pipeline."""
@@ -82,5 +90,6 @@ def build_graph() -> StateGraph:
     graph_builder.add_edge("verify_and_build", END)
 
     return graph_builder.compile()
+
 
 graph = build_graph()

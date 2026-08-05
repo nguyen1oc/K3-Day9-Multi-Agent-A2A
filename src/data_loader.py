@@ -1,14 +1,16 @@
+from typing import Any
+
 import pandas as pd
-from typing import Dict, Any, List, Optional
-from pathlib import Path
+
 from config import DATA_DIR
+
 
 class DataLoader:
     _instance = None
 
     def __new__(cls):
         if cls._instance is None:
-            cls._instance = super(DataLoader, cls).__new__(cls)
+            cls._instance = super().__new__(cls)
             cls._instance._load_datasets()
         return cls._instance
 
@@ -21,14 +23,26 @@ class DataLoader:
         products_path = DATA_DIR / "olist_products_dataset.csv"
         customers_path = DATA_DIR / "olist_customers_dataset.csv"
 
-        self.orders_df = pd.read_csv(orders_path) if orders_path.exists() else pd.DataFrame()
-        self.items_df = pd.read_csv(items_path) if items_path.exists() else pd.DataFrame()
-        self.payments_df = pd.read_csv(payments_path) if payments_path.exists() else pd.DataFrame()
-        self.sellers_df = pd.read_csv(sellers_path) if sellers_path.exists() else pd.DataFrame()
-        self.products_df = pd.read_csv(products_path) if products_path.exists() else pd.DataFrame()
-        self.customers_df = pd.read_csv(customers_path) if customers_path.exists() else pd.DataFrame()
+        self.orders_df = (
+            pd.read_csv(orders_path) if orders_path.exists() else pd.DataFrame()
+        )
+        self.items_df = (
+            pd.read_csv(items_path) if items_path.exists() else pd.DataFrame()
+        )
+        self.payments_df = (
+            pd.read_csv(payments_path) if payments_path.exists() else pd.DataFrame()
+        )
+        self.sellers_df = (
+            pd.read_csv(sellers_path) if sellers_path.exists() else pd.DataFrame()
+        )
+        self.products_df = (
+            pd.read_csv(products_path) if products_path.exists() else pd.DataFrame()
+        )
+        self.customers_df = (
+            pd.read_csv(customers_path) if customers_path.exists() else pd.DataFrame()
+        )
 
-    def get_order_context(self, order_id: str) -> Dict[str, Any]:
+    def get_order_context(self, order_id: str) -> dict[str, Any]:
         """
         Extracts all relevant tabular details for a given order_id.
         Returns a structured dictionary with order, items, payments, and aggregated totals.
@@ -47,10 +61,22 @@ class DataLoader:
             row = order_rows.iloc[0]
             order_info = {
                 "order_id": order_id,
-                "order_status": str(row["order_status"]) if pd.notna(row["order_status"]) else "",
-                "order_delivered_carrier_date": str(row["order_delivered_carrier_date"]) if pd.notna(row["order_delivered_carrier_date"]) else "",
-                "order_delivered_customer_date": str(row["order_delivered_customer_date"]) if pd.notna(row["order_delivered_customer_date"]) else "",
-                "order_estimated_delivery_date": str(row["order_estimated_delivery_date"]) if pd.notna(row["order_estimated_delivery_date"]) else "",
+                "order_status": str(row["order_status"])
+                if pd.notna(row["order_status"])
+                else "",
+                "order_delivered_carrier_date": str(row["order_delivered_carrier_date"])
+                if pd.notna(row["order_delivered_carrier_date"])
+                else "",
+                "order_delivered_customer_date": str(
+                    row["order_delivered_customer_date"]
+                )
+                if pd.notna(row["order_delivered_customer_date"])
+                else "",
+                "order_estimated_delivery_date": str(
+                    row["order_estimated_delivery_date"]
+                )
+                if pd.notna(row["order_estimated_delivery_date"])
+                else "",
             }
 
         # Item details
@@ -64,14 +90,18 @@ class DataLoader:
             freight = round(float(item["freight_value"]), 2)
             item_total += price
             freight_total += freight
-            items_list.append({
-                "order_item_id": int(item["order_item_id"]),
-                "product_id": str(item["product_id"]),
-                "seller_id": str(item["seller_id"]),
-                "shipping_limit_date": str(item["shipping_limit_date"]) if pd.notna(item["shipping_limit_date"]) else "",
-                "price": price,
-                "freight_value": freight
-            })
+            items_list.append(
+                {
+                    "order_item_id": int(item["order_item_id"]),
+                    "product_id": str(item["product_id"]),
+                    "seller_id": str(item["seller_id"]),
+                    "shipping_limit_date": str(item["shipping_limit_date"])
+                    if pd.notna(item["shipping_limit_date"])
+                    else "",
+                    "price": price,
+                    "freight_value": freight,
+                }
+            )
 
         item_total_brl = round(item_total, 2)
         freight_total_brl = round(freight_total, 2)
@@ -84,12 +114,14 @@ class DataLoader:
         for _, pymt in payment_rows.iterrows():
             val = round(float(pymt["payment_value"]), 2)
             payment_total += val
-            payments_list.append({
-                "payment_sequential": int(pymt["payment_sequential"]),
-                "payment_type": str(pymt["payment_type"]),
-                "payment_installments": int(pymt["payment_installments"]),
-                "payment_value": val
-            })
+            payments_list.append(
+                {
+                    "payment_sequential": int(pymt["payment_sequential"]),
+                    "payment_type": str(pymt["payment_type"]),
+                    "payment_installments": int(pymt["payment_installments"]),
+                    "payment_value": val,
+                }
+            )
 
         payment_total_brl = round(payment_total, 2)
 
@@ -100,6 +132,6 @@ class DataLoader:
             "financials": {
                 "item_total_brl": item_total_brl,
                 "freight_total_brl": freight_total_brl,
-                "payment_total_brl": payment_total_brl
-            }
+                "payment_total_brl": payment_total_brl,
+            },
         }

@@ -1,8 +1,10 @@
 import json
-from typing import Dict, Any
-from src.models import CaseInput, CaseOutput
-from src.agents.graph import graph
+from typing import Any
+
 from config import TRACE_FILE_PATH
+from src.agents.graph import graph
+from src.models import CaseInput, CaseOutput
+
 
 class CoordinatorAgent:
     """Master Orchestrator Agent for Multi-Agent Dispute Resolution."""
@@ -26,7 +28,7 @@ class CoordinatorAgent:
 
         return case_output
 
-    def _write_trace(self, case_id: str, order_id: str, policy_res: Dict[str, Any]):
+    def _write_trace(self, case_id: str, order_id: str, policy_res: dict[str, Any]):
         trace_entry = {
             "case_id": case_id,
             "order_id": order_id,
@@ -34,10 +36,10 @@ class CoordinatorAgent:
                 "Coordinator -> OrderSellerAgent & PaymentAgent & DeliveryAgent",
                 "Domain Agents -> PolicyAgent",
                 "PolicyAgent -> VerifierAgent",
-                "VerifierAgent -> Coordinator"
+                "VerifierAgent -> Coordinator",
             ],
             "primary_issue": policy_res.get("primary_issue"),
-            "action": policy_res.get("action")
+            "action": policy_res.get("action"),
         }
         with open(TRACE_FILE_PATH, "a", encoding="utf-8") as f:
             f.write(json.dumps(trace_entry, ensure_ascii=False) + "\n")
