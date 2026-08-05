@@ -6,11 +6,11 @@
 
 | Thông tin       | Nội dung     |
 | --------------- | ------------ |
-| Họ và tên       | [Họ và tên]  |
-| MSSV            | [MSSV]       |
+| Họ và tên       | Phạm Văn Thắng  |
+| MSSV            | 01359      |
 | Khóa/Lớp        | [K3]         |
 | Vai trò chính   | [Vai trò]    |
-| Ngày hoàn thành | [YYYY-MM-DD] |
+| Ngày hoàn thành | 5/8/2026 |
 
 ## 2. Vai trò và phạm vi công việc
 
