@@ -1,0 +1,7 @@
+{
+  "model": "nvidia/nemotron-nano-9b-v2:free",
+  "parameter_size": "9B",
+  "provider": "OpenRouter",
+  "framework": "LangChain / Python",
+  "runtime": "Python 3.11+"
+}
