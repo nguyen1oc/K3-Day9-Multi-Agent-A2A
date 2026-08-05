@@ -44,15 +44,21 @@ def run_pipeline():
         processed_count += 1
         print(f"[{processed_count:02d}/50] Processed {case_id} -> Primary Issue: {output_data['assessment']['primary_issue']}")
 
-    # Write trace.jsonl (Fresh run)
-    trace_path = os.path.join(base_dir, "trace.jsonl")
-    with open(trace_path, "w", encoding="utf-8") as trace_f:
-        for t in all_traces:
-            trace_f.write(json.dumps(t, ensure_ascii=False) + "\n")
-    print(f"Saved execution traces to {trace_path} ({len(all_traces)} events)")
+    # Write trace.jsonl (Fresh run) - Saved at both root and logging/ folder for compatibility
+    logging_dir = os.path.join(base_dir, "logging")
+    os.makedirs(logging_dir, exist_ok=True)
+
+    trace_paths = [
+        os.path.join(base_dir, "trace.jsonl"),
+        os.path.join(logging_dir, "trace.jsonl")
+    ]
+    for tp in trace_paths:
+        with open(tp, "w", encoding="utf-8") as trace_f:
+            for t in all_traces:
+                trace_f.write(json.dumps(t, ensure_ascii=False) + "\n")
+    print(f"Saved execution traces ({len(all_traces)} events) to root and logging/ folder")
 
     # Write metadata.json
-    metadata_path = os.path.join(base_dir, "metadata.json")
     metadata_content = {
         "model_name": f"meta-llama/{MODEL_NAME}",
         "parameter_size": PARAMETER_SIZE,
@@ -60,9 +66,15 @@ def run_pipeline():
         "framework": "Custom Python Multi-Agent Architecture (A2A)",
         "runtime": "Python 3.11"
     }
-    with open(metadata_path, "w", encoding="utf-8") as meta_f:
-        json.dump(metadata_content, meta_f, indent=2, ensure_ascii=False)
-    print(f"Saved metadata to {metadata_path}")
+
+    metadata_paths = [
+        os.path.join(base_dir, "metadata.json"),
+        os.path.join(logging_dir, "metadata.json")
+    ]
+    for mp in metadata_paths:
+        with open(mp, "w", encoding="utf-8") as meta_f:
+            json.dump(metadata_content, meta_f, indent=2, ensure_ascii=False)
+    print(f"Saved metadata to root and logging/ folder")
 
     print("\n=== PIPELINE COMPLETED SUCCESSFULLY! ===")
 
