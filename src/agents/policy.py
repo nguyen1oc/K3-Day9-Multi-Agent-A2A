@@ -215,57 +215,6 @@ Return raw JSON only (no markdown, no surrounding text):
 }"""
 
 
-def _deterministic_fallback(os_r, pay_r, del_r) -> dict:
-    """Only used when LLM throws an exception (parse error, network error)."""
-    total_payment = pay_r.get("total_payment_brl", 0.0)
-    total_freight = pay_r.get("total_freight_brl", 0.0)
-    is_canceled   = os_r.get("is_canceled", False)
-    is_unavailable= os_r.get("is_unavailable", False)
-    is_late       = del_r.get("is_late_delivery", False)
-    late_sellers  = os_r.get("late_sellers", [])
-    carrier_on_time = del_r.get("carrier_on_time", None)
-    is_split      = pay_r.get("is_split_payment", False)
-    is_matched    = pay_r.get("is_payment_matched", True)
-
-    if is_canceled and total_payment > 0:
-        issue   = "canceled_order_paid"
-        refund  = total_payment
-        parties = [{"party_type": "platform", "party_id": "OLIST_PLATFORM"}]
-    elif is_unavailable and total_payment > 0:
-        issue   = "unavailable_order_paid"
-        refund  = total_payment
-        parties = [{"party_type": "platform", "party_id": "OLIST_PLATFORM"}]
-    elif is_late and late_sellers:
-        issue   = "late_delivery_seller"
-        refund  = total_freight
-        parties = [{"party_type": "seller", "party_id": sid} for sid in late_sellers[:3]]
-    elif is_late and carrier_on_time is True:
-        issue   = "late_delivery_logistics"
-        refund  = total_freight
-        parties = [{"party_type": "logistics_provider", "party_id": "LOGISTICS_PROVIDER"}]
-    elif is_split and is_matched:
-        issue   = "valid_split_payment"
-        refund  = 0.0
-        parties = []
-    else:
-        issue   = "unsupported_late_claim"
-        refund  = 0.0
-        parties = []
-
-    return {
-        "primary_issue": issue,
-        "case_status": "action_required" if refund > 0 else "no_action",
-        "confidence": 0.88,
-        "root_cause_code": ROOT_CAUSE_MAP[issue],
-        "ranked_causes": [{"cause_code": ROOT_CAUSE_MAP[issue], "rank": 1}],
-        "responsible_parties": parties,
-        "recommended_refund_brl": round(refund, 2),
-        "resolution_action": ACTION_MAP[issue],
-        "reasoning": "[deterministic fallback — LLM unavailable]",
-        "llm_called": False,
-    }
-
-
 def run(
     order_seller_result: dict,
     payment_result: dict,
@@ -301,33 +250,27 @@ def run(
 
 Please check each rule in order of priority (Rule 1 → 6), select the first matching rule, and return JSON."""
 
-    try:
-        raw = call_qwen(user_prompt, SYSTEM_PROMPT)
-        clean = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-        llm_result = json.loads(clean)
+    raw = call_qwen(user_prompt, SYSTEM_PROMPT)
+    clean = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    llm_result = json.loads(clean)
 
-        issue = llm_result.get("primary_issue", "unsupported_late_claim")
-        if issue not in VALID_ISSUES:
-            issue = "unsupported_late_claim"
+    issue = llm_result.get("primary_issue", "unsupported_late_claim")
+    if issue not in VALID_ISSUES:
+        issue = "unsupported_late_claim"
 
-        # Enforce root_cause_code & resolution_action từ map 1:1 (schema compliance, not decision)
-        root_cause = ROOT_CAUSE_MAP.get(issue, "DELIVERY_WITHIN_ESTIMATE")
-        action     = ACTION_MAP.get(issue, "reject_late_refund")
+    # Enforce root_cause_code & resolution_action from 1:1 map (schema compliance, not decision)
+    root_cause = ROOT_CAUSE_MAP.get(issue, "DELIVERY_WITHIN_ESTIMATE")
+    action     = ACTION_MAP.get(issue, "reject_late_refund")
 
-        return {
-            "primary_issue":          issue,
-            "case_status":            llm_result.get("case_status", "no_action"),
-            "confidence":             float(llm_result.get("confidence", 0.9)),
-            "root_cause_code":        root_cause,
-            "ranked_causes":          [{"cause_code": root_cause, "rank": 1}],
-            "responsible_parties":    llm_result.get("responsible_parties", [])[:3],
-            "recommended_refund_brl": round(float(llm_result.get("recommended_refund_brl", 0.0)), 2),
-            "resolution_action":      action,
-            "reasoning":              llm_result.get("reasoning", ""),
-            "llm_called":             True,
-        }
-
-    except Exception as e:
-        result = _deterministic_fallback(order_seller_result, payment_result, delivery_result)
-        result["reasoning"] = f"[LLM exception fallback — {e}]"
-        return result
+    return {
+        "primary_issue":          issue,
+        "case_status":            llm_result.get("case_status", "no_action"),
+        "confidence":             float(llm_result.get("confidence", 0.9)),
+        "root_cause_code":        root_cause,
+        "ranked_causes":          [{"cause_code": root_cause, "rank": 1}],
+        "responsible_parties":    llm_result.get("responsible_parties", [])[:3],
+        "recommended_refund_brl": round(float(llm_result.get("recommended_refund_brl", 0.0)), 2),
+        "resolution_action":      action,
+        "reasoning":              llm_result.get("reasoning", ""),
+        "llm_called":             True,
+    }

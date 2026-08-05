@@ -40,9 +40,14 @@ def main():
 
     print(f"Found {len(input_files)} input files. Starting pipeline...\n")
 
-    # Overwrite trace.jsonl for this run
-    with open(TRACE_PATH, "w", encoding="utf-8") as trace_file:
+    START_INDEX = 19  # Set to 1 to run from start, or >1 to resume (e.g. 19)
+
+    mode = "w" if START_INDEX == 1 else "a"
+    with open(TRACE_PATH, mode, encoding="utf-8") as trace_file:
         for idx, filename in enumerate(input_files, start=1):
+            if idx < START_INDEX:
+                continue
+
             input_path = os.path.join(INPUT_DIR, filename)
             output_path = os.path.join(OUTPUT_DIR, filename)
 
@@ -50,7 +55,7 @@ def main():
                 case = json.load(f)
 
             case_id = case.get("case_id", filename.replace(".json", ""))
-            print(f"[{idx:02d}/{len(input_files)}] Processing {case_id}...", end=" ")
+            print(f"[{idx:02d}/{len(input_files)}] Processing {case_id}...", end=" ", flush=True)
 
             try:
                 output, trace_entry = coordinator.run(case, db)

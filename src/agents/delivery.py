@@ -119,33 +119,19 @@ Pre-analysis:
 
 Confirm or adjust the analysis and return JSON according to the requested schema."""
 
-    try:
-        raw = call_qwen(user_prompt, SYSTEM_PROMPT)
-        clean = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-        llm_result = json.loads(clean)
+    raw = call_qwen(user_prompt, SYSTEM_PROMPT)
+    clean = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    llm_result = json.loads(clean)
 
-        return {
-            "order_id": order_id,
-            "is_delivered": llm_result.get("is_delivered", is_delivered),
-            "is_late_delivery": llm_result.get("is_late_delivery", is_late_delivery),
-            "days_late": llm_result.get("days_late", days_late),
-            "carrier_on_time": llm_result.get("carrier_on_time", carrier_on_time),
-            "delivered_customer_date": llm_result.get("delivered_customer_date", delivered_customer_str or None),
-            "estimated_delivery_date": llm_result.get("estimated_delivery_date", estimated_str or None),
-            "delivered_carrier_date": llm_result.get("delivered_carrier_date", carrier_str or None),
-            "reasoning": llm_result.get("reasoning", ""),
-            "llm_called": True,
-        }
-    except Exception as e:
-        return {
-            "order_id": order_id,
-            "is_delivered": is_delivered,
-            "is_late_delivery": is_late_delivery,
-            "days_late": days_late,
-            "carrier_on_time": carrier_on_time,
-            "delivered_customer_date": delivered_customer_str or None,
-            "estimated_delivery_date": estimated_str or None,
-            "delivered_carrier_date": carrier_str or None,
-            "reasoning": f"[LLM fallback - error: {e}]",
-            "llm_called": False,
-        }
+    return {
+        "order_id": order_id,
+        "is_delivered": llm_result.get("is_delivered"),
+        "is_late_delivery": llm_result.get("is_late_delivery"),
+        "days_late": llm_result.get("days_late"),
+        "carrier_on_time": llm_result.get("carrier_on_time"),
+        "delivered_customer_date": llm_result.get("delivered_customer_date"),
+        "estimated_delivery_date": llm_result.get("estimated_delivery_date"),
+        "delivered_carrier_date": llm_result.get("delivered_carrier_date"),
+        "reasoning": llm_result.get("reasoning", ""),
+        "llm_called": True,
+    }

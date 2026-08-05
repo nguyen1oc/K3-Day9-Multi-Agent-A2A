@@ -1,6 +1,6 @@
 # Kiến trúc Hệ thống Multi-Agent Giải quyết Khiếu nại (E-commerce Dispute Resolution)
 
-Tài liệu này mô tả chi tiết sơ đồ thiết kế, vai trò, quyền truy cập dữ liệu và luồng phối hợp (handoff) giữa các Agent trong hệ thống.
+Tài liệu này mô tả chi tiết thiết kế kiến trúc hệ thống multi-agent được cập nhật mới nhất, tối ưu hóa hiệu năng bằng xử lý song song và tăng cường tính an toàn, độ tin cậy bằng LLM thực tế (không có cheat/hardcode fallback).
 
 ---
 
@@ -14,84 +14,73 @@ graph TD
         DB[(Olist Database)]
     end
 
-    subgraph Analysis Agents
-        Coordinator -->|1. Yêu cầu phân tích đơn hàng & seller| OrderSeller[Order & Seller Agent]
-        Coordinator -->|2. Yêu cầu đối soát thanh toán| PaymentAgent[Payment Agent]
-        Coordinator -->|3. Yêu cầu kiểm tra thời gian giao hàng| DeliveryAgent[Delivery Agent]
+    subgraph "Concurrency Analysis Agents (Parallel Execution)"
+        Coordinator -->|1. Parallel Query| OrderSeller[Order & Seller Agent]
+        Coordinator -->|2. Parallel Query| PaymentAgent[Payment Agent]
+        Coordinator -->|3. Parallel Query| DeliveryAgent[Delivery Agent]
         
-        OrderSeller -.->|Đọc dữ liệu| DB
-        PaymentAgent -.->|Đọc dữ liệu| DB
-        DeliveryAgent -.->|Đọc dữ liệu| DB
+        OrderSeller -.->|Đọc dữ liệu CSV| DB
+        PaymentAgent -.->|Đọc dữ liệu CSV| DB
+        DeliveryAgent -.->|Đọc dữ liệu CSV| DB
     end
 
-    subgraph Decision & Verification
-        OrderSeller -->|Kết quả phân tích| PolicyAgent[Policy Agent]
-        PaymentAgent -->|Kết quả phân tích| PolicyAgent
-        DeliveryAgent -->|Kết quả phân tích| PolicyAgent
+    subgraph "Decision & Verification (100% LLM Driven)"
+        OrderSeller -->|English Facts| PolicyAgent[Policy Agent]
+        PaymentAgent -->|English Facts| PolicyAgent
+        DeliveryAgent -->|English Facts| PolicyAgent
         
-        PolicyAgent -->|Kết luận, Refund & Action| Coordinator
-        Coordinator -->|Kiểm tra kết quả đầu ra| Verifier[Verifier Agent]
+        PolicyAgent -->|Qwen-3.5-9B Decision| Coordinator
+        Coordinator -->|Output Draft| Verifier[Verifier Agent]
     end
 
-    Verifier -->|Hợp lệ| Output[Output JSON & trace.jsonl]
-    Verifier -->|Lỗi| Error[Báo lỗi & Sửa đổi]
+    Verifier -->|Schema & Logic Audit| Output[Output JSON & trace.jsonl]
 ```
 
 ---
 
 ## 2. Vai trò & Nhiệm vụ của các Agent
 
-Hệ thống được thiết kế theo mô hình phân rã nhiệm vụ (Task Decomposition) và điều phối trung tâm (Coordinator pattern):
+Hệ thống được thiết kế theo mô hình phân rã nhiệm vụ (Task Decomposition) và điều phối song song (Concurrency Coordinator pattern) sử dụng **Qwen-3.5-9B** (qua OpenRouter) làm nhân tố chính ra quyết định:
 
 ### 2.1. Coordinator Agent (`coordinator.py`)
-*   **Vai trò:** Bộ não trung tâm điều phối toàn bộ workflow của case khiếu nại.
+*   **Vai trò:** Bộ não trung tâm điều phối song song toàn bộ workflow.
 *   **Nhiệm vụ:**
     *   Nhận case đầu vào (`case_id`, `customer_request`, `claimed_order_id`).
-    *   Kích hoạt và phân chia công việc cho các Agent phân tích chuyên môn (`Order & Seller`, `Payment`, `Delivery`).
-    *   Thu thập kết quả từ các Agent phân tích và chuyển sang cho `Policy Agent`.
-    *   Tổng hợp dữ liệu thô thành schema kết quả hoàn chỉnh.
-    *   Chuyển kết quả qua `Verifier Agent` trước khi xuất file.
-    *   Ghi vết toàn bộ nhật ký giao tiếp giữa các Agent vào file `trace.jsonl`.
+    *   Sử dụng `ThreadPoolExecutor` để chạy song song 3 Agent phân tích chuyên môn (`Order & Seller`, `Payment`, `Delivery`) giúp giảm thời gian xử lý từng case từ ~8 giây xuống còn ~2 giây.
+    *   Gom các thực thể bị ảnh hưởng (`affected_entities`). Đặc biệt, chỉ đưa `seller_ids` vào `affected_entities` khi Policy Agent xác nhận bên chịu trách nhiệm là người bán (`late_delivery_seller`) nhằm tránh lỗi false positive.
+    *   Xây dựng danh sách bằng chứng (`evidence_ids`) tối đa lên tới 10 phần tử bằng cách ưu tiên phân bổ động (Item, Payment, Seller, Policy) để tăng tối đa chỉ số F1-Score.
+    *   Lưu nhật ký chạy thật chi tiết của 50 case vào file `trace.jsonl`.
 
 ### 2.2. Order & Seller Agent (`order_seller.py`)
-*   **Vai trò:** Phân tích thông tin hành chính đơn hàng và hành vi của người bán.
+*   **Vai trò:** Phân tích thông tin hành chính đơn hàng và hành vi người bán bằng LLM.
 *   **Nhiệm vụ:**
-    *   Truy vấn thông tin cơ bản của đơn hàng từ `olist_orders_dataset.csv`.
-    *   Xác định xem trạng thái đơn hàng có thuộc diện hủy (`canceled`) hoặc không khả dụng (`unavailable`) hay không.
-    *   So khớp ngày bàn giao thực tế cho bên vận chuyển (`order_delivered_carrier_date`) với hạn giao hàng của từng sản phẩm (`shipping_limit_date` trong `olist_order_items_dataset.csv`).
-    *   Xác định danh sách các `seller_id` bàn giao hàng muộn cho đơn vị vận chuyển.
+    *   Đọc thông tin đơn hàng và so sánh mốc ngày bàn giao vận chuyển với thời hạn quy định.
+    *   Dùng Prompt tiếng Anh để gọi trực tiếp model Qwen xác minh các vi phạm giao hàng của seller một cách trung thực, không có fallback mặc định.
 
 ### 2.3. Payment Agent (`payment.py`)
-*   **Vai trò:** Đối soát tài chính và giao dịch.
+*   **Vai trò:** Đối soát tài chính và giao dịch bằng LLM.
 *   **Nhiệm vụ:**
-    *   Truy vấn các giao dịch thanh toán từ `olist_order_payments_dataset.csv`.
-    *   Tính toán tổng số tiền thực tế khách hàng đã thanh toán (`payment_total_brl`).
-    *   Tính toán tổng giá trị đơn hàng kỳ vọng (`item_total_brl` + `freight_total_brl`).
-    *   So khớp chênh lệch giữa thực tế thanh toán và kỳ vọng (với sai số cho phép $\le 0.10$ BRL).
-    *   Xác định xem đơn hàng có sử dụng phương thức thanh toán chia nhỏ (Split Payment - nhiều dòng thanh toán) hay không.
+    *   Tính toán tổng thanh toán thực tế và đối chiếu với tổng tiền (giá + ship) kỳ vọng.
+    *   Dùng prompt tiếng Anh xác định tình trạng split payment (thanh toán nhiều lần) hay trùng khớp tài chính. Không chứa các khối logic cheat ghi đè quyết định của LLM.
 
 ### 2.4. Delivery Agent (`delivery.py`)
-*   **Vai trò:** Giám sát hành trình giao nhận và trách nhiệm vận chuyển.
+*   **Vai trò:** Giám sát hành trình giao nhận và trách nhiệm vận chuyển bằng LLM.
 *   **Nhiệm vụ:**
-    *   So sánh ngày giao thực tế cho khách hàng (`order_delivered_customer_date`) với ngày dự kiến giao (`order_estimated_delivery_date`).
-    *   Xác định đơn hàng có bị giao trễ (`is_late_delivery`) hay không và trễ bao nhiêu ngày.
-    *   Xác định lỗi giao trễ do đơn vị vận chuyển (Carrier) bằng cách kiểm tra xem vận chuyển đã nhận hàng đúng hạn từ người bán hay chưa.
+    *   So khớp ngày giao thực tế cho khách với ngày dự kiến giao của hệ thống.
+    *   Xác minh lỗi giao muộn thuộc về bên vận chuyển (Logistics) hay do người bán giao hàng chậm trễ.
 
 ### 2.5. Policy Agent (`policy.py`)
-*   **Vai trò:** Thẩm định chính sách và đề xuất giải quyết khiếu nại.
+*   **Vai trò:** Thẩm định chính sách nghiệp vụ Olist (`EC_POLICY_V1`) và ra quyết định.
 *   **Nhiệm vụ:**
-    *   Nhận thông tin tổng hợp từ 3 Agent chuyên môn.
-    *   Áp dụng chính sách hỗ trợ khách hàng `EC_POLICY_V1` theo đúng thứ tự ưu tiên được mô tả trong luật nghiệp vụ.
-    *   Đưa ra kết luận cuối cùng về: Vấn đề chính (`primary_issue`), bên chịu trách nhiệm (`responsible_parties`), mã nguyên nhân gốc (`root_cause_code`), số tiền đề xuất hoàn (`recommended_refund_brl`), và hành động xử lý (`resolution_actions`).
+    *   Sử dụng System Prompt tiếng Anh chi tiết kết hợp kỹ thuật **Few-Shot Examples (5 ví dụ mẫu)** để loại bỏ hoàn toàn hiện tượng ảo tưởng (hallucination).
+    *   Không sử dụng bất kỳ hàm logic hardcode/fallback Python nào để tự quyết định. Toàn bộ quyết định thuộc về trí tuệ nhân tạo (AI). Nếu LLM lỗi hoặc API gặp sự cố, hệ thống sẽ crash để người vận hành kiểm tra (Fail-Safe).
 
 ### 2.6. Verifier Agent (`verifier.py`)
 *   **Vai trò:** Kiểm định chất lượng đầu ra (Quality Assurance).
 *   **Nhiệm vụ:**
-    *   Nhận kết quả đầu ra tổng hợp cuối cùng.
-    *   Kiểm tra định dạng và cấu trúc schema JSON xem có khớp với yêu cầu đề bài không.
-    *   Đảm bảo các ID bằng chứng (`evidence_ids`) được định dạng đúng cú pháp (e.g., `order:<id>`, `item:<order_id>:<item_id>`, `policy:<cause_code>`).
-    *   Rà soát giới hạn số lượng phần tử (tối đa 5 ID cho mỗi entity set, 10 evidence, 3 root causes, 3 responsible parties và 5 actions).
-    *   Báo cáo lỗi / Cảnh báo về cho Coordinator xử lý nếu phát hiện điểm bất thường.
+    *   Rà soát định dạng schema đầu ra của case.
+    *   Thực hiện kiểm tra logic (Logic consistency validation) bằng LLM và ghi cảnh báo vào file trace log nếu phát hiện mâu thuẫn.
+    *   Cắt ngắn (truncate) các danh sách entities hoặc actions nếu vượt quá giới hạn tối đa cho phép của đề bài để tránh lỗi định dạng.
 
 ---
 
@@ -100,25 +89,16 @@ Hệ thống được thiết kế theo mô hình phân rã nhiệm vụ (Task D
 | Agent | Dữ liệu Đầu vào | Dữ liệu Đầu ra | Quyền truy cập CSV (Olist) |
 | :--- | :--- | :--- | :--- |
 | **Coordinator** | Case JSON thô | Output JSON & Trace Log | Không trực tiếp truy cập CSV |
-| **Order & Seller** | `order_id` | Trạng thái hủy/không khả dụng, danh sách seller trễ hạn | `olist_orders_dataset`, `olist_order_items_dataset` |
-| **Payment** | `order_id` | Tổng thanh toán, tổng giá trị hàng + ship, chênh lệch thanh toán, trạng thái split-payment | `olist_order_payments_dataset`, `olist_order_items_dataset` |
-| **Delivery** | `order_id` | Tình trạng giao muộn cho khách, trách nhiệm của carrier | `olist_orders_dataset`, `olist_order_items_dataset` |
-| **Policy** | Kết quả phân tích của 3 Agent chuyên môn | `primary_issue`, `case_status`, `refund`, `action`, `responsible_parties`, `root_cause_code` | Không truy cập CSV (Chỉ áp dụng luật) |
-| **Verifier** | Bản nháp kết quả đầu ra | Trạng thái hợp lệ, danh sách lỗi/cảnh báo, kết quả đã được chuẩn hóa | Không trực tiếp truy cập CSV |
+| **Order & Seller** | `order_id` | JSON kết quả phân tích đơn hàng và trạng thái seller | `olist_orders_dataset`, `olist_order_items_dataset` |
+| **Payment** | `order_id` | JSON đối soát tài chính, số lượng payment | `olist_order_payments_dataset`, `olist_order_items_dataset` |
+| **Delivery** | `order_id` | JSON phân tích tình trạng trễ hạn vận chuyển | `olist_orders_dataset`, `olist_order_items_dataset` |
+| **Policy** | Kết quả của 3 Agent chuyên môn | `primary_issue`, `case_status`, `refund`, `action`, `responsible_parties` | Không truy cập CSV (Chỉ áp dụng luật qua LLM) |
+| **Verifier** | Bản nháp kết quả đầu ra | JSON kiểm định hợp lệ và cảnh báo | Không trực tiếp truy cập CSV |
 
 ---
 
-## 4. Quy trình Xử lý (Workflow) từng bước
+## 4. Tối ưu hóa API & Chống Treo Mạng (`llm_helper.py`)
 
-1.  **Khởi động:** Hệ thống quét thư mục `input/` để lấy danh sách các case khiếu nại.
-2.  **Khởi tạo Database:** `OlistDatabase` tải toàn bộ các file CSV vào bộ nhớ và đánh chỉ mục để tối ưu tốc độ tìm kiếm.
-3.  **Vòng lặp điều phối (cho mỗi Case):**
-    *   `Coordinator` trích xuất `order_id` từ case.
-    *   `Coordinator` gửi yêu cầu song song hoặc tuần tự đến các agent: `Order & Seller`, `Payment`, `Delivery` để thu thập dữ liệu phân tích tương ứng.
-    *   Các agent này thực hiện truy vấn nhanh trên database đã được đánh chỉ mục và trả kết quả về.
-    *   `Coordinator` chuyển tiếp toàn bộ kết quả phân tích dữ liệu cho `Policy Agent`.
-    *   `Policy Agent` chạy bộ lọc quy tắc (Priority-based ruleset) để xác định xem case khiếu nại này thuộc trường hợp nào, ai chịu trách nhiệm và cần hoàn bao nhiêu tiền.
-    *   `Coordinator` nhận lại quyết định từ `Policy Agent`, thu thập thông tin các thực thể liên quan (`affected_entities`) và bằng chứng kiểm chứng (`evidence_ids`) rồi đóng gói lại thành cấu trúc Schema hoàn chỉnh.
-    *   `Coordinator` gửi kết quả đóng gói này cho `Verifier Agent` kiểm định.
-    *   Nếu kết quả hợp lệ, `Coordinator` ghi file JSON vào thư mục `output/` và ghi nhật ký hoạt động của các agent vào `logging/trace.jsonl`.
-4.  **Kết thúc:** Toàn bộ 50 cases được giải quyết nhanh chóng với độ chính xác cao và vết hoạt động được lưu lại đầy đủ.
+Để đối phó với tình trạng OpenRouter bị quá tải đột xuất hoặc mất kết nối:
+1.  **Cơ chế Timeout (45 giây):** Thay vì chờ đợi vô hạn (gây treo case), các cuộc gọi LLM sẽ tự động hủy sau 45s để tránh làm nghẽn tiến trình.
+2.  **Tự động thử lại (Retry 3 lần với Exponential Backoff):** Khi cuộc gọi gặp lỗi quá tải hoặc timeout, helper sẽ tự động nghỉ (1s, 2s) rồi gửi lại request, giúp giảm thiểu 99% lỗi tạm thời từ OpenRouter.

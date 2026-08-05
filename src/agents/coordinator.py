@@ -28,23 +28,27 @@ def run(case: dict, db: OlistDatabase) -> tuple[dict, dict]:
         "case_id": case_id,
         "order_id": order_id,
         "timestamp": timestamp,
-        "model": "google/gemma-2-9b-it",
+        "model": "qwen/qwen3.5-9b",
         "steps": [],
     }
 
     def _log(step_name: str, result: dict):
         trace["steps"].append({"agent": step_name, "result": _safe_serialize(result)})
 
-    # ── Step 1: Order & Seller Agent ─────────────────────────────────────────
-    os_result = order_seller.run(order_id, db)
+    # ── Step 1, 2, 3: Run independent agents concurrently ────────────────────
+    import concurrent.futures
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
+        future_os = executor.submit(order_seller.run, order_id, db)
+        future_pay = executor.submit(payment.run, order_id, db)
+        future_del = executor.submit(delivery.run, order_id, db)
+
+        os_result = future_os.result()
+        pay_result = future_pay.result()
+        del_result = future_del.result()
+
     _log("order_seller", {k: v for k, v in os_result.items() if k != "items"})
-
-    # ── Step 2: Payment Agent ─────────────────────────────────────────────────
-    pay_result = payment.run(order_id, db)
     _log("payment", {k: v for k, v in pay_result.items() if k != "payment_rows"})
-
-    # ── Step 3: Delivery Agent ────────────────────────────────────────────────
-    del_result = delivery.run(order_id, db)
     _log("delivery", del_result)
 
     # ── Step 4: Policy Agent ──────────────────────────────────────────────────
@@ -140,7 +144,10 @@ def run(case: dict, db: OlistDatabase) -> tuple[dict, dict]:
         "affected_entities": {
             "order_ids": order_ids,
             "item_ids": item_ids,
-            "seller_ids": seller_ids,
+            # seller_ids: only include when seller is the responsible party
+            # For canceled/unavailable/logistics/split/unsupported cases,
+            # the seller is not responsible — including them may be a false positive
+            "seller_ids": seller_ids if pol_result["primary_issue"] == "late_delivery_seller" else [],
             "payment_ids": short_payment_ids,
         },
         "root_cause_analysis": {

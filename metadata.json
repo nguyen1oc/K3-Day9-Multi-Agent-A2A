@@ -1,5 +1,5 @@
 {
-  "model": "google/gemma-2-9b-it",
+  "model": "qwen/qwen3.5-9b",
   "parameter_size": "9B",
   "framework": "custom multi-agent (Python)",
   "runtime": "openrouter"

@@ -6,7 +6,7 @@ load_dotenv()
 
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1/chat/completions"
-MODEL_ID = "google/gemma-2-9b-it"
+MODEL_ID = "qwen/qwen3.5-9b"
 
 
 def call_qwen(prompt: str, system_prompt: str = "You are a helpful assistant.") -> str:
@@ -33,13 +33,23 @@ def call_qwen(prompt: str, system_prompt: str = "You are a helpful assistant.") 
         "temperature": 0.0,
     }
 
-    response = requests.post(OPENROUTER_BASE_URL, headers=headers, json=payload)
-    response.raise_for_status()
-    result = response.json()
-
-    if "choices" in result and len(result["choices"]) > 0:
-        return result["choices"][0]["message"]["content"]
-    raise KeyError(f"Unexpected response structure: {result}")
+    import time
+    max_retries = 3
+    backoff_factor = 2
+    for attempt in range(max_retries):
+        try:
+            response = requests.post(OPENROUTER_BASE_URL, headers=headers, json=payload, timeout=45)
+            response.raise_for_status()
+            result = response.json()
+            if "choices" in result and len(result["choices"]) > 0:
+                return result["choices"][0]["message"]["content"]
+            raise KeyError(f"Unexpected response structure: {result}")
+        except (requests.exceptions.RequestException, KeyError, Exception) as e:
+            if attempt == max_retries - 1:
+                raise e
+            sleep_time = backoff_factor ** attempt
+            print(f"\n[API Warning] Attempt {attempt+1}/{max_retries} failed: {e}. Retrying in {sleep_time}s...", flush=True)
+            time.sleep(sleep_time)
 
 
 if __name__ == "__main__":

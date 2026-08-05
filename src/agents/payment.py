@@ -96,39 +96,22 @@ Pre-analysis:
 
 Confirm or adjust the analysis and return JSON according to the requested schema."""
 
-    try:
-        raw = call_qwen(user_prompt, SYSTEM_PROMPT)
-        clean = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-        llm_result = json.loads(clean)
+    raw = call_qwen(user_prompt, SYSTEM_PROMPT)
+    clean = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    llm_result = json.loads(clean)
 
-        return {
-            "order_id": order_id,
-            "payment_rows": payments,
-            "payment_count": llm_result.get("payment_count", len(payments)),
-            "total_payment_brl": llm_result.get("total_payment_brl", total_payment),
-            "total_item_price_brl": llm_result.get("total_item_price_brl", total_price),
-            "total_freight_brl": llm_result.get("total_freight_brl", total_freight),
-            "expected_total_brl": llm_result.get("expected_total_brl", expected_total),
-            "payment_diff_brl": llm_result.get("payment_diff_brl", payment_diff),
-            "is_payment_matched": llm_result.get("is_payment_matched", is_payment_matched),
-            "is_split_payment": llm_result.get("is_split_payment", is_split_payment),
-            "payment_ids": llm_result.get("payment_ids", payment_ids_pre),
-            "reasoning": llm_result.get("reasoning", ""),
-            "llm_called": True,
-        }
-    except Exception as e:
-        return {
-            "order_id": order_id,
-            "payment_rows": payments,
-            "payment_count": len(payments),
-            "total_payment_brl": total_payment,
-            "total_item_price_brl": total_price,
-            "total_freight_brl": total_freight,
-            "expected_total_brl": expected_total,
-            "payment_diff_brl": payment_diff,
-            "is_payment_matched": is_payment_matched,
-            "is_split_payment": is_split_payment,
-            "payment_ids": payment_ids_pre,
-            "reasoning": f"[LLM fallback - error: {e}]",
-            "llm_called": False,
-        }
+    return {
+        "order_id": order_id,
+        "payment_rows": payments,
+        "payment_count": llm_result.get("payment_count"),
+        "total_payment_brl": llm_result.get("total_payment_brl"),
+        "total_item_price_brl": llm_result.get("total_item_price_brl"),
+        "total_freight_brl": llm_result.get("total_freight_brl"),
+        "expected_total_brl": llm_result.get("expected_total_brl"),
+        "payment_diff_brl": llm_result.get("payment_diff_brl"),
+        "is_payment_matched": llm_result.get("is_payment_matched"),
+        "is_split_payment": llm_result.get("is_split_payment"),
+        "payment_ids": llm_result.get("payment_ids", payment_ids_pre),
+        "reasoning": llm_result.get("reasoning", ""),
+        "llm_called": True,
+    }

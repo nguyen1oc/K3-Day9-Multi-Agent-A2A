@@ -145,37 +145,20 @@ Pre-analysis from database (for reference):
 
 Confirm or adjust the analysis and return JSON according to the requested schema."""
 
-    try:
-        raw = call_qwen(user_prompt, SYSTEM_PROMPT)
-        # Strip markdown code blocks nếu có
-        clean = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-        llm_result = json.loads(clean)
+    raw = call_qwen(user_prompt, SYSTEM_PROMPT)
+    clean = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    llm_result = json.loads(clean)
 
-        return {
-            "order_id": order_id,
-            "order_status": llm_result.get("order_status", pre["order_status"]),
-            "is_canceled": llm_result.get("is_canceled", pre["is_canceled"]),
-            "is_unavailable": llm_result.get("is_unavailable", pre["is_unavailable"]),
-            "delivered_carrier_date": llm_result.get("delivered_carrier_date"),
-            "items": items,  # raw items for coordinator to use
-            "item_summaries": llm_result.get("item_summary", pre["item_summaries"]),
-            "late_sellers": llm_result.get("late_sellers", pre["late_sellers"]),
-            "seller_ids_in_order": llm_result.get("seller_ids_in_order", pre["seller_ids_in_order"]),
-            "reasoning": llm_result.get("reasoning", ""),
-            "llm_called": True,
-        }
-    except Exception as e:
-        # Fallback: trả về kết quả phân tích sơ bộ nếu LLM lỗi
-        return {
-            "order_id": order_id,
-            "order_status": pre["order_status"],
-            "is_canceled": pre["is_canceled"],
-            "is_unavailable": pre["is_unavailable"],
-            "delivered_carrier_date": pre["delivered_carrier_date"],
-            "items": items,
-            "item_summaries": pre["item_summaries"],
-            "late_sellers": pre["late_sellers"],
-            "seller_ids_in_order": pre["seller_ids_in_order"],
-            "reasoning": f"[LLM fallback - error: {e}]",
-            "llm_called": False,
-        }
+    return {
+        "order_id": order_id,
+        "order_status": llm_result.get("order_status"),
+        "is_canceled": llm_result.get("is_canceled"),
+        "is_unavailable": llm_result.get("is_unavailable"),
+        "delivered_carrier_date": llm_result.get("delivered_carrier_date"),
+        "items": items,
+        "item_summaries": llm_result.get("item_summary", []),
+        "late_sellers": llm_result.get("late_sellers", []),
+        "seller_ids_in_order": llm_result.get("seller_ids_in_order", []),
+        "reasoning": llm_result.get("reasoning", ""),
+        "llm_called": True,
+    }
